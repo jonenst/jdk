@@ -314,6 +314,34 @@ public class ScheduledThreadPoolExecutor
         }
     }
 
+    /** TODO */
+    private class ScheduledQueueingFuture<V> extends ScheduledFutureTask<V> {
+        private final BlockingQueue<Future<?>> completionQueue;
+
+        ScheduledQueueingFuture(Runnable r, V result, long triggerTime,
+                       long sequenceNumber,
+                       BlockingQueue<Future<?>> completionQueue) {
+            super(r, result, triggerTime, sequenceNumber);
+            this.completionQueue = completionQueue;
+        }
+
+        ScheduledQueueingFuture(Runnable r, V result, long triggerTime,
+                       long period, long sequenceNumber,
+                       BlockingQueue<Future<?>> completionQueue) {
+            super(r, result, triggerTime, period, sequenceNumber);
+            this.completionQueue = completionQueue;
+        }
+
+        ScheduledQueueingFuture(Callable<V> callable, long triggerTime,
+                       long sequenceNumber,
+                       BlockingQueue<Future<?>> completionQueue) {
+            super(callable, triggerTime, sequenceNumber);
+            this.completionQueue = completionQueue;
+        }
+
+        protected void done() { completionQueue.add(this); }
+    }
+
     /**
      * Returns true if can run a task given current run state and
      * run-after-shutdown parameters.
@@ -540,12 +568,23 @@ public class ScheduledThreadPoolExecutor
     public ScheduledFuture<?> schedule(Runnable command,
                                        long delay,
                                        TimeUnit unit) {
+        return schedule(command, delay, unit, null);
+    }
+
+    /** TODO */
+    ScheduledFuture<Void> schedule(Runnable command,
+                                   long delay,
+                                   TimeUnit unit,
+                                   BlockingQueue<Future<?>> completionQueue) {
         if (command == null || unit == null)
             throw new NullPointerException();
-        RunnableScheduledFuture<Void> t = decorateTask(command,
-            new ScheduledFutureTask<Void>(command, null,
-                                          triggerTime(delay, unit),
-                                          sequencer.getAndIncrement()));
+        long triggerTime = triggerTime(delay, unit);
+        long seq = sequencer.getAndIncrement();
+        ScheduledFutureTask<Void> sft = completionQueue != null
+            ? new ScheduledQueueingFuture<Void>(command, null, triggerTime,
+                                       seq, completionQueue)
+            : new ScheduledFutureTask<Void>(command, null, triggerTime, seq);
+        RunnableScheduledFuture<Void> t = decorateTask(command, sft);
         delayedExecute(t);
         return t;
     }
@@ -557,12 +596,23 @@ public class ScheduledThreadPoolExecutor
     public <V> ScheduledFuture<V> schedule(Callable<V> callable,
                                            long delay,
                                            TimeUnit unit) {
+        return schedule(callable, delay, unit, null);
+    }
+
+    /** TODO */
+    <V> ScheduledFuture<V> schedule(Callable<V> callable,
+                                    long delay,
+                                    TimeUnit unit,
+                                    BlockingQueue<Future<?>> completionQueue) {
         if (callable == null || unit == null)
             throw new NullPointerException();
-        RunnableScheduledFuture<V> t = decorateTask(callable,
-            new ScheduledFutureTask<V>(callable,
-                                       triggerTime(delay, unit),
-                                       sequencer.getAndIncrement()));
+        long triggerTime = triggerTime(delay, unit);
+        long seq = sequencer.getAndIncrement();
+        ScheduledFutureTask<V> sft = completionQueue != null
+            ? new ScheduledQueueingFuture<V>(callable, triggerTime,
+                                    seq, completionQueue)
+            : new ScheduledFutureTask<V>(callable, triggerTime, seq);
+        RunnableScheduledFuture<V> t = decorateTask(callable, sft);
         delayedExecute(t);
         return t;
     }
@@ -604,16 +654,27 @@ public class ScheduledThreadPoolExecutor
                                                   long initialDelay,
                                                   long period,
                                                   TimeUnit unit) {
+        return scheduleAtFixedRate(command, initialDelay, period, unit, null);
+    }
+
+    /** TODO */
+    ScheduledFuture<?> scheduleAtFixedRate(Runnable command,
+                                           long initialDelay,
+                                           long period,
+                                           TimeUnit unit,
+                                           BlockingQueue<Future<?>> completionQueue) {
         if (command == null || unit == null)
             throw new NullPointerException();
         if (period <= 0L)
             throw new IllegalArgumentException();
-        ScheduledFutureTask<Void> sft =
-            new ScheduledFutureTask<Void>(command,
-                                          null,
-                                          triggerTime(initialDelay, unit),
-                                          unit.toNanos(period),
-                                          sequencer.getAndIncrement());
+        long triggerTime = triggerTime(initialDelay, unit);
+        long seq = sequencer.getAndIncrement();
+        ScheduledFutureTask<Void> sft = completionQueue != null
+            ? new ScheduledQueueingFuture<Void>(command, null, triggerTime,
+                                       unit.toNanos(period),
+                                       seq, completionQueue)
+            : new ScheduledFutureTask<Void>(command, null, triggerTime,
+                                            unit.toNanos(period), seq);
         RunnableScheduledFuture<Void> t = decorateTask(command, sft);
         sft.outerTask = t;
         delayedExecute(t);
@@ -652,16 +713,27 @@ public class ScheduledThreadPoolExecutor
                                                      long initialDelay,
                                                      long delay,
                                                      TimeUnit unit) {
+        return scheduleWithFixedDelay(command, initialDelay, delay, unit, null);
+    }
+
+    /** TODO */
+    ScheduledFuture<?> scheduleWithFixedDelay(Runnable command,
+                                              long initialDelay,
+                                              long delay,
+                                              TimeUnit unit,
+                                              BlockingQueue<Future<?>> completionQueue) {
         if (command == null || unit == null)
             throw new NullPointerException();
         if (delay <= 0L)
             throw new IllegalArgumentException();
-        ScheduledFutureTask<Void> sft =
-            new ScheduledFutureTask<Void>(command,
-                                          null,
-                                          triggerTime(initialDelay, unit),
-                                          -unit.toNanos(delay),
-                                          sequencer.getAndIncrement());
+        long triggerTime = triggerTime(initialDelay, unit);
+        long seq = sequencer.getAndIncrement();
+        ScheduledFutureTask<Void> sft = completionQueue != null
+            ? new ScheduledQueueingFuture<Void>(command, null, triggerTime,
+                                       -unit.toNanos(delay),
+                                       seq, completionQueue)
+            : new ScheduledFutureTask<Void>(command, null, triggerTime,
+                                            -unit.toNanos(delay), seq);
         RunnableScheduledFuture<Void> t = decorateTask(command, sft);
         sft.outerTask = t;
         delayedExecute(t);

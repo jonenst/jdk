@@ -105,9 +105,11 @@ import java.util.Objects;
  * @since 1.5
  */
 public class ExecutorCompletionService<V> implements CompletionService<V> {
-    private final Executor executor;
+    /** TODO */
+    protected final Executor executor;
     private final AbstractExecutorService aes;
-    private final BlockingQueue<Future<V>> completionQueue;
+    /** TODO */
+    protected final BlockingQueue<Future<V>> completionQueue;
 
     /**
      * FutureTask extension to enqueue upon completion.
