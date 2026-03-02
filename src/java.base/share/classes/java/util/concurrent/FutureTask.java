@@ -278,7 +278,7 @@ public class FutureTask<V> implements RunnableFuture<V> {
      * implementation of this method to determine whether this task
      * has been cancelled.
      */
-    protected void done() { }
+    protected void done() { System.out.println("JON FUTURETASK DONE"); }
 
     /**
      * Sets the result of this future to the given value unless
